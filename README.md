@@ -53,3 +53,10 @@ Upload only recordings you own or have permission to use.
 ## Deployment status and limitations
 
 Vercel hosts only the web frontend. It does not host the ACE-Step model or provide GPU compute. The ACE-Step direct mode will not generate music until a separate ACE-Step 1.5 server is deployed, initialized, secured, and configured with HTTPS and suitable CORS/reverse-proxy access. The public Hugging Face demo is a separate manual experience, not an unlimited API endpoint. No GPU backend or paid compute has been provisioned by this repository.
+
+
+## Free online generation workflow (no API key)
+
+For users without a self-hosted GPU server, the default workflow prepares and downloads the user's voice as a WAV, then opens the official ACE Music ACE-Step page: https://acemusic.ai/ace-step/ . In ACE Music, complete the welcome flow, open Create, and explicitly choose **ACE-Step v1.5 XL**. The provider currently documents zero base generation credits for ACE-Step, free supported MP3 downloads, and free Cover/Edit generation. This is a manual handoff: the VOICE2HIT website does not call ACE Music automatically and cannot receive the generated file back automatically.
+
+Important limitations: the provider's free account has a shared queue and an uploaded-audio storage allowance (currently 10 minutes total on Free); other operations such as stem separation and some analysis tools may cost extra or require a paid plan. Always check the selected model and displayed cost before generating. This workflow is free to use but is not an unlimited, always-on API/backend. See https://acemusic.ai/pricing/ and https://acemusic.ai/help/articles/make-songs-for-free/ .
