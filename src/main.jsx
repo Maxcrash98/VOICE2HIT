@@ -25,7 +25,7 @@ function App(){
   const [genre,setGenre] = useState('Rap'), [mood,setMood] = useState('Energico');
   const [prompt,setPrompt] = useState(''); const [lyrics,setLyrics] = useState('');
   const [keepVoice,setKeepVoice] = useState(true), [instrumental,setInstrumental] = useState(false);
-  const [phase,setPhase] = useState('idle'), [preparedFile,setPreparedFile] = useState(null), [preparedUrl,setPreparedUrl] = useState('');
+  const [phase,setPhase] = useState('idle'), [preparedUrl,setPreparedUrl] = useState(''), [stylePrompt,setStylePrompt] = useState('');
   const [error,setError] = useState(''), [status,setStatus] = useState('');
   const [analysis,setAnalysis] = useState(null);
   const mediaRecorder = useRef(null), chunks = useRef([]), timer = useRef(null), audioRef = useRef(null), fileInput = useRef(null);
@@ -35,7 +35,7 @@ function App(){
     if(!f) return;
     if(!f.type.startsWith('audio/')) { setError('Scegli un file audio valido.'); return; }
     if(f.size > 100*1024*1024){ setError('Il file supera il limite di 100 MB.'); return; }
-    setError(''); setFile(f); setUrl(URL.createObjectURL(f)); setPreparedFile(null); setPreparedUrl(''); setAnalysis(null); setPhase('ready');
+    setError(''); setFile(f); setUrl(URL.createObjectURL(f)); setPreparedUrl(''); setStylePrompt(''); setAnalysis(null); setPhase('ready');
     const a = new Audio(URL.createObjectURL(f));
     a.onloadedmetadata = ()=>{ setDuration(a.duration); setAnalysis({duration:a.duration, size:(f.size/1024/1024).toFixed(1)}); };
   };
@@ -60,15 +60,15 @@ function App(){
       const wav=await toWavFile(file);
       if(wav.size>100*1024*1024) throw new Error('Il WAV supera 100 MB. Prova una registrazione più breve.');
       const nextUrl=URL.createObjectURL(wav);
-      setPreparedFile(wav); setPreparedUrl(nextUrl);
+      setPreparedUrl(nextUrl);
       const link=document.createElement('a'); link.href=nextUrl; link.download='VOICE2HIT-voce.wav'; document.body.appendChild(link); link.click(); link.remove();
       const style=`${genre} ${mood.toLowerCase()}, ${prompt||'arrangiamento musicale completo, moderno e professionale'}. Usa la registrazione caricata come riferimento e mantieni la melodia e il testo originali.`;
-      try{await navigator.clipboard.writeText(style);}catch(e){}
+      setStylePrompt(style); try{await navigator.clipboard.writeText(style);}catch(e){}
       if(handoff) handoff.location.href='https://heartmula.com/mulacover';
       setPhase('done'); setStatus('File WAV pronto. Caricalo su HeartMuLa e incolla lo stile copiato.');
     }catch(e){if(handoff) handoff.close();setError(e.message||'Non riesco a preparare il file audio.');setPhase('ready');}
   };
-  const reset=()=>{setFile(null);setUrl('');setDuration(0);setAnalysis(null);setPreparedFile(null);setPreparedUrl('');setPhase('idle');setError('');setStatus('');};
+  const reset=()=>{setFile(null);setUrl('');setDuration(0);setAnalysis(null);setPreparedUrl('');setStylePrompt('');setPhase('idle');setError('');setStatus('');};
   const busy=phase==='uploading';
   return <main className="shell">
     <header className="top"><a className="brand" href="#"><span className="brand-icon"><AudioLines size={22}/></span>VOICE<span>2</span>HIT</a><div className="top-note"><span className="live-dot"/> AI MUSIC STUDIO</div></header>
@@ -90,12 +90,12 @@ function App(){
       <label className="field-label">ATMOSFERA</label><div className="chips">{moods.map(m=><button key={m} className={mood===m?'chip selected':'chip'} onClick={()=>setMood(m)}>{m}</button>)}</div>
       <label className="field-label" htmlFor="idea">LA TUA IDEA <span className="optional">· FACOLTATIVO</span></label><textarea id="idea" value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Es. Beat scuro e cinematografico, 808 profonde, piano malinconico, ritornello esplosivo…"/>
       <label className="field-label" htmlFor="lyrics">TESTO / LYRICS <span className="optional">· FACOLTATIVO</span></label><textarea id="lyrics" className="lyrics" value={lyrics} onChange={e=>setLyrics(e.target.value)} placeholder="Scrivi qui il testo, oppure lascia che l'AI ti sorprenda…"/>
-      <div className="toggles"><label className="toggle"><input type="checkbox" checked={keepVoice} onChange={e=>setKeepVoice(e.target.checked)}/><span className="switch"/><span><b>Usa la mia voce</b><small>La registrazione guida la voce del brano</small></span></label><label className="toggle"><input type="checkbox" checked={instrumental} onChange={e=>setInstrumental(e.target.checked)}/><span className="switch"/><span><b>Solo strumentale</b><small>Niente voce generata nel risultato</small></span></label></div>
+      <div className="toggles"><label className="toggle"><input type="checkbox" checked={keepVoice} onChange={e=>setKeepVoice(e.target.checked)}/><span className="switch"/><span><b>Usa la mia voce</b><small>La traccia originale viene usata come riferimento</small></span></label><label className="toggle"><input type="checkbox" checked={instrumental} onChange={e=>setInstrumental(e.target.checked)}/><span className="switch"/><span><b>Solo strumentale</b><small>La cover ricrea l'intera interpretazione</small></span></label></div>
     </section>
     {error&&<div className="error"><X size={17}/>{error}</div>}
     <section className="create-area"><button className="create-btn" onClick={generate} disabled={busy||!file}>{busy?<><LoaderCircle className="spin"/> {status}</>:<><WandSparkles size={20}/> CREA IL MIO BRANO <span>↗</span></>}</button><p>VOICE2HIT prepara gratis il tuo WAV. La generazione avviene su HeartMuLa con i suoi crediti gratuiti giornalieri.</p></section>
     {busy&&<section className="progress-card"><div className="progress-top"><Disc3 className="spin"/><b>{status}</b></div><div className="progress-bar"><i/></div><small>Non chiudere questa pagina mentre preparo il tuo brano.</small></section>}
-    {phase==='done'&&<section className="result-card"><div className="result-title"><div className="result-icon"><Music2/></div><div><span>FILE PRONTO</span><h2>La tua voce è pronta per HeartMuLa.</h2></div></div><p>Il WAV è stato scaricato sul telefono e HeartMuLa si è aperto in una nuova scheda. Carica lì il file scaricato, seleziona MuLaCover v1 e incolla lo stile copiato negli appunti.</p>{preparedUrl&&<a className="download-btn" href={preparedUrl} download="VOICE2HIT-voce.wav"><Download size={17}/> Scarica di nuovo il WAV</a>}<a className="download-btn" href="https://heartmula.com/mulacover" target="_blank" rel="noreferrer"><WandSparkles size={17}/> Apri HeartMuLa</a><button className="again-btn" onClick={reset}><RefreshCw size={15}/> Prepara un'altra voce</button></section>}
+    {phase==='done'&&<section className="result-card"><div className="result-title"><div className="result-icon"><Music2/></div><div><span>FILE PRONTO</span><h2>La tua voce è pronta per HeartMuLa.</h2></div></div><p>Il WAV è stato scaricato sul telefono e HeartMuLa si è aperto in una nuova scheda. Carica lì il file scaricato e seleziona MuLaCover v1. Lo stile qui sotto è stato copiato negli appunti: se necessario, copialo manualmente.</p>{stylePrompt&&<textarea readOnly value={stylePrompt} aria-label="Stile da incollare su HeartMuLa"/>}{preparedUrl&&<a className="download-btn" href={preparedUrl} download="VOICE2HIT-voce.wav"><Download size={17}/> Scarica di nuovo il WAV</a>}<a className="download-btn" href="https://heartmula.com/mulacover" target="_blank" rel="noreferrer"><WandSparkles size={17}/> Apri HeartMuLa</a><button className="again-btn" onClick={reset}><RefreshCw size={15}/> Prepara un'altra voce</button></section>}
     <footer><span>VOICE2HIT</span><span>MAKE YOUR VOICE A HIT.</span></footer>
   </main>
 }
