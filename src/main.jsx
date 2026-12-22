@@ -27,6 +27,10 @@ function App(){
   const [phase,setPhase] = useState('idle'), [preparedUrl,setPreparedUrl] = useState(''), [stylePrompt,setStylePrompt] = useState('');
   const [error,setError] = useState(''), [status,setStatus] = useState('');
   const [analysis,setAnalysis] = useState(null);
+  const [engine,setEngine] = useState('ace');
+  const [apiBase,setApiBase] = useState('http://localhost:8001');
+  const [generatedUrl,setGeneratedUrl] = useState('');
+  const [generatedName,setGeneratedName] = useState('VOICE2HIT-brano.mp3');
   const mediaRecorder = useRef(null), chunks = useRef([]), timer = useRef(null), audioRef = useRef(null), fileInput = useRef(null);
 
   useEffect(()=>()=>{ if(url) URL.revokeObjectURL(url); if(preparedUrl) URL.revokeObjectURL(preparedUrl); clearInterval(timer.current); },[url,preparedUrl]);
@@ -50,6 +54,39 @@ function App(){
   };
   const stopRecording=()=>{clearInterval(timer.current); if(mediaRecorder.current?.state==='recording') mediaRecorder.current.stop(); setRecording(false);};
   const generate=async()=>{
+    if(engine==='ace'){
+      if(!file){setError('Prima registra o carica la tua voce.');return;}
+      if(duration && duration<10){setError('La registrazione deve durare almeno 10 secondi.');return;}
+      if(duration>360){setError('La registrazione supera i 6 minuti.');return;}
+      const base=apiBase.trim().replace(/\\/$/,'');
+      if(!base){setError('Inserisci l’indirizzo del server ACE-Step.');return;}
+      setError('');setGeneratedUrl('');setPhase('uploading');setStatus('Invio della voce al motore ACE-Step…');
+      try{
+        const form=new FormData();
+        form.append('src_audio',file,file.name||'voce-a-cappella.wav');
+        form.append('task_type','cover');
+        form.append('prompt',genre+' '+mood.toLowerCase()+', '+(prompt||'arrangiamento completo, beat moderno, batteria e basso definiti, lascia spazio alla voce originale'));
+        form.append('model','acestep-v15-turbo');form.append('audio_format','mp3');form.append('audio_cover_strength','0.9');form.append('batch_size','1');form.append('thinking','false');
+        const started=await fetch(base+'/release_task',{method:'POST',body:form});
+        if(!started.ok) throw new Error('ACE-Step non raggiungibile ('+started.status+'). Controlla indirizzo, server e CORS.');
+        const startJson=await started.json();
+        if(startJson.code && startJson.code!==200) throw new Error(startJson.error||'ACE-Step ha rifiutato la richiesta.');
+        const taskId=startJson.data?.task_id;if(!taskId) throw new Error(startJson.error||'Il server non ha restituito un task ID.');
+        let result=null;
+        for(let i=0;i<240;i++){
+          setStatus('Creazione della base musicale… '+Math.min(99,Math.round((i+1)/240*100))+'%');
+          await new Promise(resolve=>setTimeout(resolve,3000));
+          const poll=await fetch(base+'/query_result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task_id_list:[taskId]})});
+          if(!poll.ok) throw new Error('Errore durante il controllo della generazione.');
+          const pollJson=await poll.json();const item=pollJson.data?.[0];
+          if(item?.status===2) throw new Error(item.error||'ACE-Step non è riuscito a generare il brano.');
+          if(item?.status===1){let parsed=item.result;if(typeof parsed==='string'){try{parsed=JSON.parse(parsed);}catch(e){}}result=Array.isArray(parsed)?parsed[0]:parsed;break;}
+        }
+        if(!result?.file) throw new Error('La generazione sta impiegando troppo tempo. Controlla il server ACE-Step e riprova.');
+        setGeneratedUrl(new URL(result.file,base).href);setGeneratedName('VOICE2HIT-'+Date.now()+'.mp3');setPhase('done');setStatus('Base musicale generata. Puoi ascoltarla e scaricarla qui.');
+      }catch(e){setError((e.message||'Errore di generazione.')+' Se usi il sito pubblico, apri ACE-Step dal pulsante alternativo.');setPhase('ready');}
+      return;
+    }
     if(!file){setError('Prima registra o carica la tua voce.');return;}
     if(duration && duration<10){setError('La registrazione deve durare almeno 10 secondi.');return;}
     if(duration>360){setError('HeartMuLa accetta brani fino a 6 minuti.');return;}
@@ -67,7 +104,7 @@ function App(){
       setPhase('done'); setStatus('File WAV pronto. Caricalo su HeartMuLa e incolla lo stile copiato.');
     }catch(e){if(handoff) handoff.close();setError(e.message||'Non riesco a preparare il file audio.');setPhase('ready');}
   };
-  const reset=()=>{setFile(null);setUrl('');setDuration(0);setAnalysis(null);setPreparedUrl('');setStylePrompt('');setPhase('idle');setError('');setStatus('');};
+  const reset=()=>{setFile(null);setUrl('');setDuration(0);setAnalysis(null);setPreparedUrl('');setStylePrompt('');setGeneratedUrl('');setPhase('idle');setError('');setStatus('');};
   const busy=phase==='uploading';
   return <main className="shell">
     <header className="top"><a className="brand" href="#"><span className="brand-icon"><AudioLines size={22}/></span>VOICE<span>2</span>HIT</a><div className="top-note"><span className="live-dot"/> AI MUSIC STUDIO</div></header>
@@ -84,6 +121,7 @@ function App(){
       {analysis&&<div className="analysis-note"><CheckCircle2 size={15}/> Audio acquisito · {prettyTime(analysis.duration)} · pronto per la produzione</div>}
     </section>
     <section className="workspace options">
+      <div className="field-label">MOTORE MUSICALE</div><div className="chips"><button className={engine==='ace'?'chip selected':'chip'} onClick={()=>setEngine('ace')}>ACE-Step diretto</button><button className={engine==='heart'?'chip selected':'chip'} onClick={()=>setEngine('heart')}>HeartMuLa manuale</button></div>{engine==='ace'&&<><label className="field-label" htmlFor="apiBase">INDIRIZZO SERVER ACE-STEP</label><input id="apiBase" className="server-input" value={apiBase} onChange={e=>setApiBase(e.target.value)} placeholder="http://localhost:8001"/><p className="engine-help">Generazione e caricamento voce direttamente dall’app. Richiede un server ACE-Step 1.5 attivo. Su PC puoi usare localhost; su telefono serve un server raggiungibile in rete.</p></>}
       <div className="section-head"><div><span className="step">02</span><h2>Costruiamo il sound</h2></div><span className="hint">PERSONALIZZA IL BRANO</span></div>
       <label className="field-label">GENERE</label><div className="chips">{genres.map(g=><button key={g} className={genre===g?'chip selected':'chip'} onClick={()=>setGenre(g)}>{g}</button>)}</div>
       <label className="field-label">ATMOSFERA</label><div className="chips">{moods.map(m=><button key={m} className={mood===m?'chip selected':'chip'} onClick={()=>setMood(m)}>{m}</button>)}</div>
@@ -91,9 +129,10 @@ function App(){
 
     </section>
     {error&&<div className="error"><X size={17}/>{error}</div>}
-    <section className="create-area"><button className="create-btn" onClick={generate} disabled={busy||!file}>{busy?<><LoaderCircle className="spin"/> {status}</>:<><WandSparkles size={20}/> PREPARA LA MIA VOCE <span>↗</span></>}</button><p>VOICE2HIT prepara gratis il tuo WAV. La generazione avviene su HeartMuLa con i suoi crediti gratuiti giornalieri.</p></section>
+    <section className="create-area"><button className="create-btn" onClick={generate} disabled={busy||!file}>{busy?<><LoaderCircle className="spin"/> {status}</>:<><WandSparkles size={20}/> PREPARA LA MIA VOCE <span>↗</span></>}</button><p>{engine==='ace'?'Generazione diretta con ACE-Step 1.5: il server che scegli elabora la voce e restituisce il brano.':'VOICE2HIT prepara gratis il WAV. La generazione avviene su HeartMuLa con i suoi crediti gratuiti giornalieri.'}</p></section>
     {busy&&<section className="progress-card"><div className="progress-top"><Disc3 className="spin"/><b>{status}</b></div><div className="progress-bar"><i/></div><small>Non chiudere questa pagina mentre preparo il tuo brano.</small></section>}
-    {phase==='done'&&<section className="result-card"><div className="result-title"><div className="result-icon"><Music2/></div><div><span>FILE PRONTO</span><h2>La tua voce è pronta per HeartMuLa.</h2></div></div><p>Il WAV è stato scaricato sul telefono e HeartMuLa si è aperto in una nuova scheda. Carica lì il file scaricato e seleziona MuLaCover v1. Lo stile qui sotto è stato copiato negli appunti: se necessario, copialo manualmente.</p>{stylePrompt&&<textarea readOnly value={stylePrompt} aria-label="Stile da incollare su HeartMuLa"/>}{preparedUrl&&<a className="download-btn" href={preparedUrl} download="VOICE2HIT-voce.wav"><Download size={17}/> Scarica di nuovo il WAV</a>}<a className="download-btn" href="https://heartmula.com/mulacover" target="_blank" rel="noreferrer"><WandSparkles size={17}/> Apri HeartMuLa</a><button className="again-btn" onClick={reset}><RefreshCw size={15}/> Prepara un'altra voce</button></section>}
+    {phase==='done'&&engine==='ace'&&generatedUrl&&<section className="result-card"><div className="result-title"><div className="result-icon"><Music2/></div><div><span>GENERAZIONE COMPLETATA</span><h2>La tua base è pronta.</h2></div></div><audio controls src={generatedUrl}/><a className="download-btn" href={generatedUrl} download={generatedName}><Download size={17}/> Scarica la base MP3</a><button className="again-btn" onClick={reset}><RefreshCw size={15}/> Crea un altro brano</button></section>}
+    {phase==='done'&&engine==='heart'&&<section className="result-card"><div className="result-title"><div className="result-icon"><Music2/></div><div><span>FILE PRONTO</span><h2>La tua voce è pronta per HeartMuLa.</h2></div></div><p>Il WAV è stato scaricato sul telefono e HeartMuLa si è aperto in una nuova scheda. Carica lì il file scaricato e seleziona MuLaCover v1. Lo stile qui sotto è stato copiato negli appunti: se necessario, copialo manualmente.</p>{stylePrompt&&<textarea readOnly value={stylePrompt} aria-label="Stile da incollare su HeartMuLa"/>}{preparedUrl&&<a className="download-btn" href={preparedUrl} download="VOICE2HIT-voce.wav"><Download size={17}/> Scarica di nuovo il WAV</a>}<a className="download-btn" href="https://heartmula.com/mulacover" target="_blank" rel="noreferrer"><WandSparkles size={17}/> Apri HeartMuLa</a><button className="again-btn" onClick={reset}><RefreshCw size={15}/> Prepara un'altra voce</button></section>}
     <footer><span>VOICE2HIT</span><span>MAKE YOUR VOICE A HIT.</span></footer>
   </main>
 }
