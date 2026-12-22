@@ -58,7 +58,7 @@ function App(){
       if(!file){setError('Prima registra o carica la tua voce.');return;}
       if(duration && duration<10){setError('La registrazione deve durare almeno 10 secondi.');return;}
       if(duration>360){setError('La registrazione supera i 6 minuti.');return;}
-      const base=apiBase.trim().replace(/\\/$/,'');
+      const trimmed=apiBase.trim();const base=trimmed.endsWith('/')?trimmed.slice(0,-1):trimmed;
       if(!base){setError('Inserisci l’indirizzo del server ACE-Step.');return;}
       setError('');setGeneratedUrl('');setPhase('uploading');setStatus('Invio della voce al motore ACE-Step…');
       try{
@@ -121,7 +121,7 @@ function App(){
       {analysis&&<div className="analysis-note"><CheckCircle2 size={15}/> Audio acquisito · {prettyTime(analysis.duration)} · pronto per la produzione</div>}
     </section>
     <section className="workspace options">
-      <div className="field-label">MOTORE MUSICALE</div><div className="chips"><button className={engine==='ace'?'chip selected':'chip'} onClick={()=>setEngine('ace')}>ACE-Step diretto</button><button className={engine==='heart'?'chip selected':'chip'} onClick={()=>setEngine('heart')}>HeartMuLa manuale</button></div>{engine==='ace'&&<><label className="field-label" htmlFor="apiBase">INDIRIZZO SERVER ACE-STEP</label><input id="apiBase" className="server-input" value={apiBase} onChange={e=>setApiBase(e.target.value)} placeholder="http://localhost:8001"/><p className="engine-help">Generazione e caricamento voce direttamente dall’app. Richiede un server ACE-Step 1.5 attivo. Su PC puoi usare localhost; su telefono serve un server raggiungibile in rete.</p></>}
+      <div className="field-label">MOTORE MUSICALE</div><div className="chips"><button className={engine==='ace'?'chip selected':'chip'} onClick={()=>setEngine('ace')}>ACE-Step diretto</button><button className={engine==='heart'?'chip selected':'chip'} onClick={()=>setEngine('heart')}>HeartMuLa manuale</button></div>{engine==='ace'&&<><label className="field-label" htmlFor="apiBase">INDIRIZZO SERVER ACE-STEP</label><input id="apiBase" className="server-input" value={apiBase} onChange={e=>setApiBase(e.target.value)} placeholder="http://localhost:8001"/><p className="engine-help">Generazione e caricamento voce direttamente dall’app. Richiede un server ACE-Step 1.5 attivo. Su PC puoi usare localhost; su telefono localhost indica il telefono, quindi serve un server raggiungibile in rete.</p><a className="demo-link" href="https://huggingface.co/spaces/ACE-Step/Ace-Step-v1.5" target="_blank" rel="noreferrer">Prova la demo online di ACE-Step ↗</a></>}
       <div className="section-head"><div><span className="step">02</span><h2>Costruiamo il sound</h2></div><span className="hint">PERSONALIZZA IL BRANO</span></div>
       <label className="field-label">GENERE</label><div className="chips">{genres.map(g=><button key={g} className={genre===g?'chip selected':'chip'} onClick={()=>setGenre(g)}>{g}</button>)}</div>
       <label className="field-label">ATMOSFERA</label><div className="chips">{moods.map(m=><button key={m} className={mood===m?'chip selected':'chip'} onClick={()=>setMood(m)}>{m}</button>)}</div>
