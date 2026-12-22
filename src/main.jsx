@@ -25,17 +25,17 @@ function App(){
   const [genre,setGenre] = useState('Rap'), [mood,setMood] = useState('Energico');
   const [prompt,setPrompt] = useState(''); const [lyrics,setLyrics] = useState('');
   const [keepVoice,setKeepVoice] = useState(true), [instrumental,setInstrumental] = useState(false);
-  const [phase,setPhase] = useState('idle'), [taskId,setTaskId] = useState(''), [songUrl,setSongUrl] = useState('');
+  const [phase,setPhase] = useState('idle'), [preparedFile,setPreparedFile] = useState(null), [preparedUrl,setPreparedUrl] = useState('');
   const [error,setError] = useState(''), [status,setStatus] = useState('');
   const [analysis,setAnalysis] = useState(null);
   const mediaRecorder = useRef(null), chunks = useRef([]), timer = useRef(null), audioRef = useRef(null), fileInput = useRef(null);
 
-  useEffect(()=>()=>{ if(url) URL.revokeObjectURL(url); clearInterval(timer.current); },[url]);
+  useEffect(()=>()=>{ if(url) URL.revokeObjectURL(url); if(preparedUrl) URL.revokeObjectURL(preparedUrl); clearInterval(timer.current); },[url,preparedUrl]);
   const loadFile = f => {
     if(!f) return;
     if(!f.type.startsWith('audio/')) { setError('Scegli un file audio valido.'); return; }
-    if(f.size > 40*1024*1024){ setError('Il file supera il limite di 40 MB.'); return; }
-    setError(''); setFile(f); setUrl(URL.createObjectURL(f)); setSongUrl(''); setAnalysis(null); setPhase('ready');
+    if(f.size > 100*1024*1024){ setError('Il file supera il limite di 100 MB.'); return; }
+    setError(''); setFile(f); setUrl(URL.createObjectURL(f)); setPreparedFile(null); setPreparedUrl(''); setAnalysis(null); setPhase('ready');
     const a = new Audio(URL.createObjectURL(f));
     a.onloadedmetadata = ()=>{ setDuration(a.duration); setAnalysis({duration:a.duration, size:(f.size/1024/1024).toFixed(1)}); };
   };
@@ -81,7 +81,7 @@ function App(){
     <header className="top"><a className="brand" href="#"><span className="brand-icon"><AudioLines size={22}/></span>VOICE<span>2</span>HIT</a><div className="top-note"><span className="live-dot"/> AI MUSIC STUDIO</div></header>
     <section className="hero"><div className="eyebrow"><Sparkles size={14}/> IL TUO STUDIO MUSICALE AI</div><h1>La tua voce.<br/><em>Il tuo prossimo hit.</em></h1><p>Carica una take a cappella. Scegli il mood. Lascia che la musica nasca intorno alla tua voce.</p></section>
     <section className="workspace">
-      <div className="section-head"><div><span className="step">01</span><h2>La tua voce</h2></div><span className="hint">MP3 · WAV · M4A · WEBM · max 40 MB</span></div>
+      <div className="section-head"><div><span className="step">01</span><h2>La tua voce</h2></div><span className="hint">MP3 · WAV · M4A · WEBM · max 100 MB · 6 min max</span></div>
       {!file ? <div className="dropzone">
         <div className="mic-orb"><Mic size={27}/></div>
         <h3>{recording?'Sto ascoltando…':'Parti dalla tua take'}</h3>
@@ -100,9 +100,9 @@ function App(){
       <div className="toggles"><label className="toggle"><input type="checkbox" checked={keepVoice} onChange={e=>setKeepVoice(e.target.checked)}/><span className="switch"/><span><b>Usa la mia voce</b><small>La registrazione guida la voce del brano</small></span></label><label className="toggle"><input type="checkbox" checked={instrumental} onChange={e=>setInstrumental(e.target.checked)}/><span className="switch"/><span><b>Solo strumentale</b><small>Niente voce generata nel risultato</small></span></label></div>
     </section>
     {error&&<div className="error"><X size={17}/>{error}</div>}
-    <section className="create-area"><button className="create-btn" onClick={generate} disabled={busy||!file}>{busy?<><LoaderCircle className="spin"/> {status}</>:<><WandSparkles size={20}/> CREA IL MIO BRANO <span>↗</span></>}</button><p>La generazione può richiedere alcuni minuti. Il servizio AI può prevedere costi e crediti.</p></section>
+    <section className="create-area"><button className="create-btn" onClick={generate} disabled={busy||!file}>{busy?<><LoaderCircle className="spin"/> {status}</>:<><WandSparkles size={20}/> CREA IL MIO BRANO <span>↗</span></>}</button><p>VOICE2HIT prepara gratis il tuo WAV. La generazione avviene su HeartMuLa con i suoi crediti gratuiti giornalieri.</p></section>
     {busy&&<section className="progress-card"><div className="progress-top"><Disc3 className="spin"/><b>{status}</b></div><div className="progress-bar"><i/></div><small>Non chiudere questa pagina mentre preparo il tuo brano.</small></section>}
-    {phase==='done'&&songUrl&&<section className="result-card"><div className="result-title"><div className="result-icon"><Music2/></div><div><span>MISSIONE COMPIUTA</span><h2>Il tuo brano è pronto.</h2></div></div><audio controls src={songUrl}/><a className="download-btn" href={songUrl} target="_blank" rel="noreferrer" download><Download size={17}/> Ascolta / scarica il brano</a><button className="again-btn" onClick={()=>{setPhase('ready');setSongUrl('');setTaskId('');}}><RefreshCw size={15}/> Crea un'altra versione</button></section>}
+    {phase==='done'&&<section className="result-card"><div className="result-title"><div className="result-icon"><Music2/></div><div><span>FILE PRONTO</span><h2>La tua voce è pronta per HeartMuLa.</h2></div></div><p>Il WAV è stato scaricato sul telefono e HeartMuLa si è aperto in una nuova scheda. Carica lì il file scaricato, seleziona MuLaCover v1 e incolla lo stile copiato negli appunti.</p>{preparedUrl&&<a className="download-btn" href={preparedUrl} download="VOICE2HIT-voce.wav"><Download size={17}/> Scarica di nuovo il WAV</a>}<a className="download-btn" href="https://heartmula.com/mulacover" target="_blank" rel="noreferrer"><WandSparkles size={17}/> Apri HeartMuLa</a><button className="again-btn" onClick={reset}><RefreshCw size={15}/> Prepara un'altra voce</button></section>}
     <footer><span>VOICE2HIT</span><span>MAKE YOUR VOICE A HIT.</span></footer>
   </main>
 }
