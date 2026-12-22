@@ -8,7 +8,7 @@ export default async function handler(req, res) {
     const description = [`Create an original ${genre} song with a ${mood.toLowerCase()} mood.`, 'Build the arrangement around the provided singer recording. Keep the vocal identity natural and prominent. Create a coherent beat, bass, harmony and professional production.', prompt].filter(Boolean).join(' ');
     const body = { audio_upload_id, reference_mode: keep_voice ? 'voice' : 'style', prompt: description, output_format: 'mp3', reference_scale: 5 };
     if (instrumental) body.instrumental = true;
-    if (lyrics.trim()) body.lyrics = lyrics.trim();
+    if (lyrics.trim() && !instrumental) body.lyrics = lyrics.trim();
     const upstream = await fetch('https://api.treblo.com/v1/generations/v3/reference', {
       method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
     });
