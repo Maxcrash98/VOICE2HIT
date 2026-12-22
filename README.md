@@ -4,14 +4,14 @@ VOICE2HIT is a mobile-first vocal production studio. Record or upload an a cappe
 
 ## Direct generation with ACE-Step 1.5
 
-The app now supports the ACE-Step HTTP API:
+The app includes an optional ACE-Step HTTP API connector. It is not enabled by default because it requires a separately hosted and configured server:
 1. Start an ACE-Step 1.5 API server on a computer or GPU host.
 2. Open VOICE2HIT and select **ACE-Step diretto**.
-3. Enter the server URL (for a server running on the same computer, use `http://localhost:8001`).
+3. Enter the public HTTPS server URL. `localhost` only works when the browser and ACE-Step server run on the same computer; it does not point to the Vercel server or to a GPU host.
 4. Upload/record the vocal take, choose the style and press generate.
 5. VOICE2HIT uploads the original audio as a `cover` task, polls the job, then displays and downloads the returned MP3.
 
-ACE-Step is open source (MIT) and supports cover generation. The app does not impose a per-song credit counter; compute is performed by the machine or host running ACE-Step. A GPU host may charge for compute. A local server requires a computer with compatible hardware and its API must allow browser CORS requests from the deployed VOICE2HIT domain.
+ACE-Step is open source (MIT) and supports cover generation. The app does not impose a per-song credit counter; compute is performed by the machine or host running ACE-Step. A GPU host may charge for compute. A local server requires a computer with compatible hardware. The official ACE-Step API's default CORS configuration only permits localhost origins, so a remote deployment must be configured with a secure reverse proxy or a customized CORS policy allowing the VOICE2HIT domain. Do not expose an unauthenticated API publicly.
 
 ### Start the ACE-Step API server
 
@@ -33,7 +33,7 @@ The API normally listens on `http://localhost:8001`. The app needs browser acces
 
 ## Online fallback
 
-If you do not have a running ACE-Step server, try the public demo:
+The app defaults to the manual HeartMuLa workflow so users are not sent to a non-existent local server. If you do not have a running ACE-Step server, try the public demo:
 https://huggingface.co/spaces/ACE-Step/Ace-Step-v1.5
 
 The public demo may have queues, availability limits, or manual upload steps; it is not a guaranteed unlimited API. HeartMuLa remains available as another manual workflow at https://heartmula.com/mulacover.
@@ -48,3 +48,8 @@ The public demo may have queues, availability limits, or manual upload steps; it
 Vercel builds the frontend with `npm run build` and serves `dist`. No Vercel secret or API key is required for the frontend. The music generation server is separate and must be running at the URL entered in the app.
 
 Upload only recordings you own or have permission to use.
+
+
+## Deployment status and limitations
+
+Vercel hosts only the web frontend. It does not host the ACE-Step model or provide GPU compute. The ACE-Step direct mode will not generate music until a separate ACE-Step 1.5 server is deployed, initialized, secured, and configured with HTTPS and suitable CORS/reverse-proxy access. The public Hugging Face demo is a separate manual experience, not an unlimited API endpoint. No GPU backend or paid compute has been provisioned by this repository.
