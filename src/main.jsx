@@ -46,37 +46,30 @@ function App(){
       mr.ondataavailable=e=>{ if(e.data.size) chunks.current.push(e.data); };
       mr.onstop=async()=>{ try{ const blob=new Blob(chunks.current,{type:mr.mimeType||'audio/webm'}); const wav=await toWavFile(blob); loadFile(wav); }catch(e){setError('Non riesco a convertire la registrazione. Prova a caricare un file WAV o MP3.');} finally{stream.getTracks().forEach(t=>t.stop());} };
       mr.start(); setRecording(true); setRecordSecs(0);
-      timer.current=setInterval(()=>setRecordSecs(s=>{ if(s>=74){ clearInterval(timer.current); mr.stop(); setRecording(false); return 75;} return s+1;}),1000);
+      timer.current=setInterval(()=>setRecordSecs(s=>{ if(s>=359){ clearInterval(timer.current); mr.stop(); setRecording(false); return 360;} return s+1;}),1000);
     }catch(e){setError('Non riesco ad accedere al microfono. Controlla i permessi del browser.');}
   };
   const stopRecording=()=>{clearInterval(timer.current); if(mediaRecorder.current?.state==='recording') mediaRecorder.current.stop(); setRecording(false);};
   const generate=async()=>{
     if(!file){setError('Prima registra o carica la tua voce.');return;}
     if(duration && duration<10){setError('La registrazione deve durare almeno 10 secondi.');return;}
-    if(duration>75){setError('Per questa modalità usa una registrazione di massimo 75 secondi.');return;}
-    setError(''); setPhase('uploading'); setStatus('Caricamento della voce…');
+    if(duration>360){setError('HeartMuLa accetta brani fino a 6 minuti.');return;}
+    const handoff=window.open('about:blank','_blank');
+    setError(''); setPhase('uploading'); setStatus('Preparo il file audio in WAV…');
     try{
-      const form=new FormData(); form.append('file',file);
-      const up=await fetch('/api/upload',{method:'POST',body:form}); const ud=await up.json();
-      if(!up.ok) throw new Error(ud.error||'Caricamento non riuscito');
-      setStatus('La tua voce è pronta. Creo il brano…'); setPhase('generating');
-      const body={audio_upload_id:ud.audio_upload_id,genre,mood,prompt,lyrics,instrumental,keep_voice:keepVoice};
-      const res=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-      const data=await res.json(); if(!res.ok) throw new Error(data.error||'Generazione non riuscita');
-      setTaskId(data.task_id); poll(data.task_id);
-    }catch(e){setError(e.message);setPhase('ready');}
+      const wav=await toWavFile(file);
+      if(wav.size>100*1024*1024) throw new Error('Il WAV supera 100 MB. Prova una registrazione più breve.');
+      const nextUrl=URL.createObjectURL(wav);
+      setPreparedFile(wav); setPreparedUrl(nextUrl);
+      const link=document.createElement('a'); link.href=nextUrl; link.download='VOICE2HIT-voce.wav'; document.body.appendChild(link); link.click(); link.remove();
+      const style=`${genre} ${mood.toLowerCase()}, ${prompt||'arrangiamento musicale completo, moderno e professionale'}. Usa la registrazione caricata come riferimento e mantieni la melodia e il testo originali.`;
+      try{await navigator.clipboard.writeText(style);}catch(e){}
+      if(handoff) handoff.location.href='https://heartmula.com/mulacover';
+      setPhase('done'); setStatus('File WAV pronto. Caricalo su HeartMuLa e incolla lo stile copiato.');
+    }catch(e){if(handoff) handoff.close();setError(e.message||'Non riesco a preparare il file audio.');setPhase('ready');}
   };
-  const poll=async id=>{
-    try{
-      const r=await fetch('/api/status?task_id='+encodeURIComponent(id)); const d=await r.json();
-      if(!r.ok) throw new Error(d.error||'Errore durante la generazione');
-      if(d.status==='SUCCESS'){setSongUrl(d.song_url);setPhase('done');setStatus('Il tuo brano è pronto.');}
-      else if(d.status==='FAILURE'){throw new Error(d.error||'Il modello non è riuscito a generare il brano.');}
-      else {setStatus(d.status==='GENERATING_STREAMING_READY'?'La traccia sta prendendo forma…':'Sto componendo la tua canzone…');setTimeout(()=>poll(id),7000);}
-    }catch(e){setError(e.message);setPhase('ready');}
-  };
-  const reset=()=>{setFile(null);setUrl('');setDuration(0);setAnalysis(null);setSongUrl('');setTaskId('');setPhase('idle');setError('');setStatus('');};
-  const busy=['uploading','generating'].includes(phase);
+  const reset=()=>{setFile(null);setUrl('');setDuration(0);setAnalysis(null);setPreparedFile(null);setPreparedUrl('');setPhase('idle');setError('');setStatus('');};
+  const busy=phase==='uploading';
   return <main className="shell">
     <header className="top"><a className="brand" href="#"><span className="brand-icon"><AudioLines size={22}/></span>VOICE<span>2</span>HIT</a><div className="top-note"><span className="live-dot"/> AI MUSIC STUDIO</div></header>
     <section className="hero"><div className="eyebrow"><Sparkles size={14}/> IL TUO STUDIO MUSICALE AI</div><h1>La tua voce.<br/><em>Il tuo prossimo hit.</em></h1><p>Carica una take a cappella. Scegli il mood. Lascia che la musica nasca intorno alla tua voce.</p></section>
