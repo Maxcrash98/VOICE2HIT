@@ -23,8 +23,7 @@ function App(){
   const [file,setFile] = useState(null), [url,setUrl] = useState(''), [duration,setDuration] = useState(0);
   const [recording,setRecording] = useState(false), [recordSecs,setRecordSecs] = useState(0);
   const [genre,setGenre] = useState('Rap'), [mood,setMood] = useState('Energico');
-  const [prompt,setPrompt] = useState(''); const [lyrics,setLyrics] = useState('');
-  const [keepVoice,setKeepVoice] = useState(true), [instrumental,setInstrumental] = useState(false);
+  const [prompt,setPrompt] = useState('');
   const [phase,setPhase] = useState('idle'), [preparedUrl,setPreparedUrl] = useState(''), [stylePrompt,setStylePrompt] = useState('');
   const [error,setError] = useState(''), [status,setStatus] = useState('');
   const [analysis,setAnalysis] = useState(null);
@@ -89,11 +88,10 @@ function App(){
       <label className="field-label">GENERE</label><div className="chips">{genres.map(g=><button key={g} className={genre===g?'chip selected':'chip'} onClick={()=>setGenre(g)}>{g}</button>)}</div>
       <label className="field-label">ATMOSFERA</label><div className="chips">{moods.map(m=><button key={m} className={mood===m?'chip selected':'chip'} onClick={()=>setMood(m)}>{m}</button>)}</div>
       <label className="field-label" htmlFor="idea">LA TUA IDEA <span className="optional">· FACOLTATIVO</span></label><textarea id="idea" value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder="Es. Beat scuro e cinematografico, 808 profonde, piano malinconico, ritornello esplosivo…"/>
-      <label className="field-label" htmlFor="lyrics">TESTO / LYRICS <span className="optional">· FACOLTATIVO</span></label><textarea id="lyrics" className="lyrics" value={lyrics} onChange={e=>setLyrics(e.target.value)} placeholder="Scrivi qui il testo, oppure lascia che l'AI ti sorprenda…"/>
-      <div className="toggles"><label className="toggle"><input type="checkbox" checked={keepVoice} onChange={e=>setKeepVoice(e.target.checked)}/><span className="switch"/><span><b>Usa la mia voce</b><small>La traccia originale viene usata come riferimento</small></span></label><label className="toggle"><input type="checkbox" checked={instrumental} onChange={e=>setInstrumental(e.target.checked)}/><span className="switch"/><span><b>Solo strumentale</b><small>La cover ricrea l'intera interpretazione</small></span></label></div>
+
     </section>
     {error&&<div className="error"><X size={17}/>{error}</div>}
-    <section className="create-area"><button className="create-btn" onClick={generate} disabled={busy||!file}>{busy?<><LoaderCircle className="spin"/> {status}</>:<><WandSparkles size={20}/> CREA IL MIO BRANO <span>↗</span></>}</button><p>VOICE2HIT prepara gratis il tuo WAV. La generazione avviene su HeartMuLa con i suoi crediti gratuiti giornalieri.</p></section>
+    <section className="create-area"><button className="create-btn" onClick={generate} disabled={busy||!file}>{busy?<><LoaderCircle className="spin"/> {status}</>:<><WandSparkles size={20}/> PREPARA LA MIA VOCE <span>↗</span></>}</button><p>VOICE2HIT prepara gratis il tuo WAV. La generazione avviene su HeartMuLa con i suoi crediti gratuiti giornalieri.</p></section>
     {busy&&<section className="progress-card"><div className="progress-top"><Disc3 className="spin"/><b>{status}</b></div><div className="progress-bar"><i/></div><small>Non chiudere questa pagina mentre preparo il tuo brano.</small></section>}
     {phase==='done'&&<section className="result-card"><div className="result-title"><div className="result-icon"><Music2/></div><div><span>FILE PRONTO</span><h2>La tua voce è pronta per HeartMuLa.</h2></div></div><p>Il WAV è stato scaricato sul telefono e HeartMuLa si è aperto in una nuova scheda. Carica lì il file scaricato e seleziona MuLaCover v1. Lo stile qui sotto è stato copiato negli appunti: se necessario, copialo manualmente.</p>{stylePrompt&&<textarea readOnly value={stylePrompt} aria-label="Stile da incollare su HeartMuLa"/>}{preparedUrl&&<a className="download-btn" href={preparedUrl} download="VOICE2HIT-voce.wav"><Download size={17}/> Scarica di nuovo il WAV</a>}<a className="download-btn" href="https://heartmula.com/mulacover" target="_blank" rel="noreferrer"><WandSparkles size={17}/> Apri HeartMuLa</a><button className="again-btn" onClick={reset}><RefreshCw size={15}/> Prepara un'altra voce</button></section>}
     <footer><span>VOICE2HIT</span><span>MAKE YOUR VOICE A HIT.</span></footer>
