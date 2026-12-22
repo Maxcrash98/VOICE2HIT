@@ -7,6 +7,18 @@ const genres = ['Rap','Trap','Drill','Pop','Rock','R&B','Reggaeton','Dance','Ind
 const moods = ['Carico','Malinconico','Aggressivo','Romantico','Notturno','Energico'];
 const prettyTime = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 
+async function toWavFile(blob){
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const decoded=await ctx.decodeAudioData(await blob.arrayBuffer());
+  const channels=decoded.numberOfChannels, frames=decoded.length, rate=decoded.sampleRate;
+  const buffer=new ArrayBuffer(44+frames*channels*2), view=new DataView(buffer);
+  const write=(offset,str)=>{for(let i=0;i<str.length;i++)view.setUint8(offset+i,str.charCodeAt(i));};
+  write(0,'RIFF');view.setUint32(4,36+frames*channels*2,true);write(8,'WAVE');write(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,channels,true);view.setUint32(24,rate,true);view.setUint32(28,rate*channels*2,true);view.setUint16(32,channels*2,true);view.setUint16(34,16,true);write(36,'data');view.setUint32(40,frames*channels*2,true);
+  const data=Array.from({length:channels},(_,i)=>decoded.getChannelData(i));let offset=44;
+  for(let i=0;i<frames;i++)for(let ch=0;ch<channels;ch++){const sample=Math.max(-1,Math.min(1,data[ch][i]));view.setInt16(offset,sample<0?sample*32768:sample*32767,true);offset+=2;}
+  await ctx.close();return new File([buffer],'registrazione-voce.wav',{type:'audio/wav'});
+}
+
 function App(){
   const [file,setFile] = useState(null), [url,setUrl] = useState(''), [duration,setDuration] = useState(0);
   const [recording,setRecording] = useState(false), [recordSecs,setRecordSecs] = useState(0);
@@ -32,7 +44,7 @@ function App(){
       const stream=await navigator.mediaDevices.getUserMedia({audio:true});
       const mr=new MediaRecorder(stream); mediaRecorder.current=mr; chunks.current=[];
       mr.ondataavailable=e=>{ if(e.data.size) chunks.current.push(e.data); };
-      mr.onstop=()=>{ const blob=new Blob(chunks.current,{type:mr.mimeType||'audio/webm'}); loadFile(new File([blob],'la-mia-voce.webm',{type:blob.type})); stream.getTracks().forEach(t=>t.stop()); };
+      mr.onstop=async()=>{ try{ const blob=new Blob(chunks.current,{type:mr.mimeType||'audio/webm'}); const wav=await toWavFile(blob); loadFile(wav); }catch(e){setError('Non riesco a convertire la registrazione. Prova a caricare un file WAV o MP3.');} finally{stream.getTracks().forEach(t=>t.stop());} };
       mr.start(); setRecording(true); setRecordSecs(0);
       timer.current=setInterval(()=>setRecordSecs(s=>{ if(s>=74){ clearInterval(timer.current); mr.stop(); setRecording(false); return 75;} return s+1;}),1000);
     }catch(e){setError('Non riesco ad accedere al microfono. Controlla i permessi del browser.');}
